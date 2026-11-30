@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/petauron/daylight/compare/v0.3.0...v0.4.0) (2026-11-30)
+
+
+### Features
+
+* **site:** restore the bilingual static website ([#26](https://github.com/petauron/daylight/issues/26)) ([dc02950](https://github.com/petauron/daylight/commit/dc02950e3843095cf45a7edfff5bb7b9e5154995)), closes [#25](https://github.com/petauron/daylight/issues/25)
+
 ## [0.3.0](https://github.com/petauron/daylight/compare/v0.2.0...v0.3.0) (2026-11-30)
 
 
