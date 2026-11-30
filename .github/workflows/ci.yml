@@ -85,3 +85,20 @@ jobs:
           set -eu
           python3 scripts/package.py
           (cd dist && sha256sum --check SHA256SUMS)
+          verified_site="$RUNNER_TEMP/daylight-site"
+          mkdir "$verified_site"
+          tar -xzf "dist/daylight-v$(cat version.txt)-linux-amd64.tar.gz" -C "$verified_site"
+          "$verified_site/daylight" validate --config "$verified_site/examples/site.json"
+          "$verified_site/daylight" run --config "$verified_site/examples/site.json" &
+          caddy_pid=$!
+          trap 'kill "$caddy_pid" 2>/dev/null || true; wait "$caddy_pid" || true' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
+            --header 'Host: example.com' http://127.0.0.1:8080/ --output "$RUNNER_TEMP/site-response"
+          cmp site/index.html "$RUNNER_TEMP/site-response"
+          for public_file in atlas.html en/index.html assets/club.css assets/club.js assets/hero.jpg; do
+            curl --fail --silent --show-error --header 'Host: example.com' \
+              "http://127.0.0.1:8080/$public_file" --output "$RUNNER_TEMP/site-response"
+            cmp "site/$public_file" "$RUNNER_TEMP/site-response"
+          done
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header 'Host: other.example.com' http://127.0.0.1:8080/atlas.html)" = 404

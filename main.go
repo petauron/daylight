@@ -3,7 +3,6 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -16,9 +15,6 @@ import (
 	"strings"
 	"syscall"
 )
-
-//go:embed site/index.html
-var page string
 
 var version = "dev"
 
@@ -38,7 +34,7 @@ func run(args []string) error {
 		return errors.New("usage: daylight run|validate --config site.json; daylight version")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
-	configPath := flags.String("config", "", "Caddy JSON with an exact-host root HTML response")
+	configPath := flags.String("config", "", "Caddy JSON with an exact-host website route")
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -54,11 +50,17 @@ func run(args []string) error {
 	if err != nil || len(raw) > 1<<20 {
 		return errors.New("site configuration is unreadable or exceeds 1 MiB")
 	}
-	rendered, err := render(raw)
+	executable, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	executable, err := os.Executable()
+	siteRoot := filepath.Join(filepath.Dir(executable), "site")
+	for _, index := range []string{"index.html", "en/index.html"} {
+		if info, err := os.Lstat(filepath.Join(siteRoot, index)); err != nil || !info.Mode().IsRegular() {
+			return errors.New("the packaged website is missing an index")
+		}
+	}
+	rendered, err := render(raw, siteRoot)
 	if err != nil {
 		return err
 	}
@@ -88,11 +90,12 @@ func run(args []string) error {
 	}
 }
 
-// The package owns the root document. Deployment configuration owns listeners,
-// hostname matching, TLS, certificates, headers and health checks. This single
-// rendering path replaces only exact-host root HTML bodies; it never edits the
-// source configuration or certificate store and never falls back to old content.
-func render(raw []byte) ([]byte, error) {
+// Replace the existing exact-host website slot with the package's static tree.
+// The deployment still owns listeners, TLS, certificates and health checks.
+func render(raw []byte, siteRoot string) ([]byte, error) {
+	if !filepath.IsAbs(siteRoot) || strings.ContainsAny(siteRoot, "{}") {
+		return nil, errors.New("invalid website directory")
+	}
 	var config map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
@@ -135,12 +138,19 @@ func render(raw []byte) ([]byte, error) {
 			if handler["handler"] != "static_response" || len(types) != 1 || types[0] != "text/html; charset=utf-8" {
 				return nil, errors.New("the root route must be a UTF-8 HTML response")
 			}
-			handler["body"] = page
+			delete(headers, "Content-Type")
+			headers["Content-Security-Policy"] = []string{"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
+			delete(match, "path")
+			match["method"] = []string{"GET", "HEAD"}
+			route["handle"] = []any{
+				map[string]any{"handler": "headers", "response": map[string]any{"set": headers}},
+				map[string]any{"handler": "file_server", "root": siteRoot},
+			}
 			updated++
 		}
 	}
 	if updated == 0 {
-		return nil, errors.New("no exact-host root HTML response is configured")
+		return nil, errors.New("no exact-host website route is configured")
 	}
 	return json.Marshal(config)
 }

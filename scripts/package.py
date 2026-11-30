@@ -179,8 +179,23 @@ def main() -> None:
     static_files = {
         "README.md": (root / "README.md").read_bytes(),
         "examples/site.json": (root / "examples/site.json").read_bytes(),
-        "site/index.html": (root / "site/index.html").read_bytes(),
     }
+    for file in sorted((root / "site").rglob("*")):
+        if file.is_symlink():
+            raise SystemExit("the website cannot contain symbolic links")
+        if file.is_dir():
+            continue
+        name = file.relative_to(root).as_posix()
+        if not file.is_file() or not re.fullmatch(
+            r"site/(?:(?:en/)?[a-z0-9][a-z0-9-]*\.html|assets/[a-z0-9][a-z0-9-]*\.(?:css|js|jpg))",
+            name,
+        ):
+            raise SystemExit("unexpected website member: " + name)
+        static_files[name] = file.read_bytes()
+    if not {"site/index.html", "site/en/index.html"} <= static_files.keys():
+        raise SystemExit("both website editions are required")
+    if len(static_files) + 4 > 128:
+        raise SystemExit("website exceeds the catalog artifact member limit")
 
     with ThreadPoolExecutor(max_workers=len(ARCHITECTURES)) as pool:
         futures = [

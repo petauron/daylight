@@ -1,11 +1,11 @@
 # Daylight
 
-A self-contained website featuring Sugar Glider Club, an English-first field guide with a Chinese edition. Daylight packages its page and a pinned Caddy runtime into one immutable Linux release. It runs independently; Vastora can install and upgrade the same release through its signed application catalog.
+A self-contained website featuring Sugar Glider Club, a bilingual field guide in Chinese and English. Daylight packages the static site and a pinned Caddy runtime into one immutable Linux release. It runs independently and can also be managed through Vastora's signed application catalog.
 
 ## Contents and operation
 
-- `site/index.html`: the complete bilingual field guide, including CSS and embedded illustrations. It covers coat markings, wild behaviour, care, articles, a reveal-answer quiz, and a printable record. The page works without scripts, submitted forms, remote assets or a backend.
-- `main.go`: inserts the packaged page into an exact-host root HTML response, then runs the bundled Caddy. It preserves the deployment's listeners, host matching, TLS, certificate storage, security headers and health checks.
+- `site/`: Chinese and English pages with shared local illustrations, styles and scripts. The guides, comparisons and games have individual URLs. The quiz and care record run in the browser.
+- `main.go`: attaches the packaged site to an exact-host route and runs the bundled Caddy file server. The deployment owns listeners, TLS, certificate storage and health checks.
 - `examples/site.json`: a loopback-only example configuration.
 - `release/caddy.json`: reviewed upstream Caddy version and archive digests.
 - `scripts/package.py`: packages both CPU architectures using only Go and Python standard libraries; it verifies upstream archives before extraction.
@@ -18,22 +18,21 @@ Download the release for Linux amd64 or arm64 and verify `SHA256SUMS`. Extract i
 ./daylight run --config examples/site.json
 ```
 
-The example listens on `127.0.0.1:8080`, serves `/` only for `example.com`, and offers a private `/healthz`. Configure your own exact hostname and TLS through the Caddy JSON when using Daylight independently. Keep Caddy administration disabled; do not expose this example as a management service.
+The example listens on `127.0.0.1:8080`, serves the site for `example.com`, and offers a private `/healthz`. Configure your own exact hostname and TLS through the Caddy JSON when using Daylight independently. Keep Caddy administration disabled.
 
 Daylight never downloads code at startup, uses a shell command, looks up Caddy through PATH, or modifies the source configuration. Missing/invalid configuration fails closed. Certificates remain in the configured persistent Caddy store. The website process and its child stay within the same systemd resource limits when managed by Vastora.
 
 ## Shared web-server deployment
 
-New releases also contain the exact `site/index.html` embedded in the standalone
-launcher. A deployment manager can verify the archive and serve this file with
-an existing Caddy instance. This mode needs no running Daylight process and no
-second Caddy instance. The manager owns hostname matching, listeners, security
-headers, certificates and the combined server configuration; the page never
-contains deployment configuration or executable hooks.
+The signed release contains the site directory served by the standalone
+launcher. A Vastora Agent that advertises `shared-caddy-files` verifies the
+archive and serves that directory through its existing Caddy instance. The
+manager owns hostname matching, listeners, security headers, certificates and
+the combined server configuration.
 
-Keep the page read-only and verify its package digest before publishing an
+Keep the site read-only and verify its package digest before publishing an
 update. Validate the combined configuration, load it through the existing
-server's configuration owner, and retain the previous page until the new page
+server's configuration owner, and retain the previous site until the new site
 passes an actual request. Removing this website must remove only its routes,
 leaving the shared server and other applications running. The standalone
 `daylight run` command remains available for independent deployments.
