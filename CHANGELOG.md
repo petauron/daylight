@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/petauron/daylight/compare/v0.2.0...v0.3.0) (2026-11-30)
+
+
+### Features
+
+* **site:** publish the Sugar Glider Club field guide ([#22](https://github.com/petauron/daylight/issues/22)) ([386df54](https://github.com/petauron/daylight/commit/386df548c571d0d7465cc269b2e16ca2d99244f3)), closes [#21](https://github.com/petauron/daylight/issues/21)
+
 ## [0.2.0](https://github.com/petauron/daylight/compare/v0.1.0...v0.2.0) (2026-10-31)
 
 
