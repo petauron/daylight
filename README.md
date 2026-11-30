@@ -1,10 +1,10 @@
 # Daylight
 
-A small English website about everyday technology. Daylight packages its page and a pinned Caddy runtime into one immutable Linux release. It runs independently; Vastora can install and upgrade the same release through its signed application catalog.
+A self-contained website featuring Sugar Glider Club, an English-first field guide with a Chinese edition. Daylight packages its page and a pinned Caddy runtime into one immutable Linux release. It runs independently; Vastora can install and upgrade the same release through its signed application catalog.
 
 ## Contents and operation
 
-- `site/index.html`: the complete English page, including CSS. No scripts, forms, remote assets or dynamic backend.
+- `site/index.html`: the complete bilingual field guide, including CSS and embedded illustrations. It covers coat markings, wild behaviour, care, articles, a reveal-answer quiz, and a printable record. The page works without scripts, submitted forms, remote assets or a backend.
 - `main.go`: inserts the packaged page into an exact-host root HTML response, then runs the bundled Caddy. It preserves the deployment's listeners, host matching, TLS, certificate storage, security headers and health checks.
 - `examples/site.json`: a loopback-only example configuration.
 - `release/caddy.json`: reviewed upstream Caddy version and archive digests.
