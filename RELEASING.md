@@ -14,6 +14,7 @@ After publishing a stable version from main, Daylight sends a zero-payload
 `catalog-reconcile` event with a short-lived GitHub App token scoped to Catalog.
 Catalog checks the published version independently and also checks for updates
 on its existing schedule. It advances both Daylight recipes in one signed
-revision. Use the normal Vastora Upgrade action to update an installed site.
+revision. The full static website requires the `shared-caddy-files` Agent
+capability. Once the node supports it, use the normal Vastora Upgrade action.
 
 Track delivery in petauron/catalog#125. Treat the existing Caddy-only static-site application as a separate deployment identity. Do not disable downgrade checks or inflate Daylight versions to upgrade it in place. Migration must explicitly hand over the existing hostname, listeners and certificate state through the manager, with rollback, before retiring the old installation. The Center prerequisite is petauron/vastora#1124. Use the normal application Upgrade flow, then verify the English page and unchanged proxy services. No local build or test is implied by source preparation.
