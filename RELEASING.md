@@ -10,4 +10,10 @@ Publication binds the Release Please SHA, checkout, version.txt and draft target
 
 CI copies the two verified archives directly to R2 at `daylight/v<version>/`; it never uploads source, site configuration or GitHub credentials. Use the existing organization secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and variables `R2_BUCKET_NAME` and `CLOUDFLARE_ACCOUNT_ID`, with this repository included in their allowed scope. Keep storage credentials scoped to the intended download bucket. They are passed only to the transport step, not PR/build steps. No new tool is installed: the runner uses its existing AWS CLI. Conditional writes refuse overwrite; read-back hashes must match. For an already-published release, dispatch Release with `distribute_tag=v0.1.0`; it verifies the successful source release run and copies its existing assets without rebuilding or changing the release. The signed application catalog pins their identities. Do not put GitHub credentials in recipes or on nodes. No deployment is automatic after a source release.
 
+After publishing a stable version from main, Daylight sends a zero-payload
+`catalog-reconcile` event with a short-lived GitHub App token scoped to Catalog.
+Catalog checks the published version independently and also checks for updates
+on its existing schedule. It advances both Daylight recipes in one signed
+revision. Use the normal Vastora Upgrade action to update an installed site.
+
 Track delivery in petauron/catalog#125. Treat the existing Caddy-only static-site application as a separate deployment identity. Do not disable downgrade checks or inflate Daylight versions to upgrade it in place. Migration must explicitly hand over the existing hostname, listeners and certificate state through the manager, with rollback, before retiring the old installation. The Center prerequisite is petauron/vastora#1124. Use the normal application Upgrade flow, then verify the English page and unchanged proxy services. No local build or test is implied by source preparation.
