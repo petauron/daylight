@@ -88,6 +88,9 @@ jobs:
           verified_site="$RUNNER_TEMP/daylight-site"
           mkdir "$verified_site"
           tar -xzf "dist/daylight-v$(cat version.txt)-linux-amd64.tar.gz" -C "$verified_site"
+          test ! -e "$verified_site/caddy"
+          caddy_version="$(jq -er .caddy dist/release.json)"
+          tar -xzf "dist/caddy-v$caddy_version-linux-amd64.tar.gz" -C "$verified_site" caddy
           "$verified_site/daylight" validate --config "$verified_site/examples/site.json"
           "$verified_site/daylight" run --config "$verified_site/examples/site.json" &
           caddy_pid=$!

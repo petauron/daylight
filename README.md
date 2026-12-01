@@ -1,16 +1,21 @@
 # Daylight
 
-A self-contained website featuring Sugar Glider Club, a bilingual field guide in Chinese and English. Daylight packages the static site and a pinned Caddy runtime into one immutable Linux release. It runs independently and can also be managed through Vastora's signed application catalog.
+A self-contained website featuring Sugar Glider Club, a bilingual field guide in Chinese and English. Each Linux architecture has one Daylight archive for the site and launcher, plus a separately versioned Caddy dependency. It runs independently and can also be managed through Vastora's signed application catalog.
 
 ## Contents and operation
 
 - `site/`: Chinese and English pages with shared local illustrations, styles and scripts. The guides, comparisons and games have individual URLs. The quiz and care record run in the browser.
-- `main.go`: attaches the packaged site to an exact-host route and runs the bundled Caddy file server. The deployment owns listeners, TLS, certificate storage and health checks.
+- `main.go`: attaches the packaged site to an exact-host route and runs the separately installed Caddy file server. The deployment owns listeners, TLS, certificate storage and health checks.
 - `examples/site.json`: a loopback-only example configuration.
 - `release/caddy.json`: reviewed upstream Caddy version and archive digests.
 - `scripts/package.py`: packages both CPU architectures using only Go and Python standard libraries; it verifies upstream archives before extraction.
 
-Download the release for Linux amd64 or arm64 and verify `SHA256SUMS`. Extract it into an application-owned directory, then run:
+Download the Daylight and Caddy archives for the same Linux architecture. The
+release's `release.json` identifies the exact Caddy version. Verify both files
+against `SHA256SUMS`. Extract the Daylight archive into an application-owned
+directory, then extract the `caddy` member from the Caddy archive into that same
+directory so it is next to `daylight`. Keep the Caddy archive with its license
+and notices. Run the launcher from that directory:
 
 ```sh
 ./daylight version
@@ -39,7 +44,7 @@ leaving the shared server and other applications running. The standalone
 
 ## Updates
 
-Edit the page, submit a PR and pass the required CI. Merge the Release Please version PR after its own CI completes. The release workflow packages the exact checked tag commit, verifies the archives, and publishes the draft only when both archives and checksums are confirmed.
+Edit the page, submit a PR and pass the required CI. Merge the Release Please version PR after its own CI completes. The release workflow packages the exact checked tag commit, verifies the archives, and publishes the draft only when both architectures of the app and dependency pass checksum verification.
 
 Vastora's official catalog independently verifies stable Daylight releases and
 lists them in a signed revision. Once the new version appears in the catalog,
@@ -57,6 +62,6 @@ Recovery: keep the previous verified package and the application's configuration
 
 ## Release policy
 
-Daylight is open source under Apache-2.0. It contains no environment hostnames, node details or credentials. Caddy is redistributed under its included Apache-2.0 license and notices. No new runtime library is needed. Verified release files are staged in GitHub Releases. CI sends the two archives directly to the configured R2 download bucket; catalog consumers use the pinned R2 files. Never embed a GitHub credential in a catalog recipe. CI does not upload downloadable Actions artifacts.
+Daylight is open source under Apache-2.0. It contains no environment hostnames, node details or credentials. Caddy is redistributed under its included Apache-2.0 license and notices. No new runtime library is needed. Verified release files are staged in GitHub Releases. CI sends the versioned app and dependency archives to separate prefixes in the configured R2 download bucket; catalog consumers use the pinned R2 files. Never embed a GitHub credential in a catalog recipe. CI does not upload downloadable Actions artifacts.
 
 See [RELEASING.md](RELEASING.md) for operator steps.
