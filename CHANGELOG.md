@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/petauron/daylight/compare/v0.4.0...v0.5.0) (2026-12-01)
+
+
+### Features
+
+* **release:** publish Daylight and Caddy as separate packages ([1051c2a](https://github.com/petauron/daylight/commit/1051c2ab986aa9a6c86864bc6b1be39fe4f5d783))
+
 ## [0.4.0](https://github.com/petauron/daylight/compare/v0.3.0...v0.4.0) (2026-11-30)
 
 
