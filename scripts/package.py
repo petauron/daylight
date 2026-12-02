@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import re
 import stat
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -124,55 +123,29 @@ def write_package(out: Path, name: str, payload: dict[str, bytes], executables: 
     return name, hashlib.sha256(archive_path.read_bytes()).hexdigest()
 
 
-def build_arch_archive(
-    root: Path,
+def build_caddy_archive(
     out: Path,
-    version: str,
     caddy_version: str,
     arch: str,
     source: dict,
-    static_files: dict[str, bytes],
-) -> tuple[tuple[str, str], tuple[str, str]]:
+) -> tuple[str, str]:
     raw = load_verified_caddy_archive(caddy_version, arch, source)
-    with tempfile.TemporaryDirectory(prefix=f"daylight-package-{arch}-") as temporary:
-        binary = Path(temporary) / "daylight"
-        env = dict(os.environ, GOOS="linux", GOARCH=arch, CGO_ENABLED="0", GOTOOLCHAIN="local")
-        subprocess.run(
-            [
-                "go",
-                "build",
-                "-trimpath",
-                "-ldflags",
-                "-s -w -X main.version=" + version,
-                "-o",
-                str(binary),
-                ".",
-            ],
-            cwd=root,
-            env=env,
-            check=True,
-        )
-        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as upstream:
-            entries = upstream.getmembers()
-            members = {member.name: member for member in entries}
-            if len(members) != len(entries):
-                raise SystemExit("duplicate upstream archive member")
-            caddy_files = {}
-            for name in ("caddy", "LICENSE", "README.md"):
-                member = members.get(name)
-                if member is None or not member.isfile() or member.size > MAX_ARCHIVE_BYTES:
-                    raise SystemExit("invalid upstream archive member")
-                extracted = upstream.extractfile(member)
-                if extracted is None:
-                    raise SystemExit("invalid upstream archive member")
-                caddy_files[name] = extracted.read()
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as upstream:
+        entries = upstream.getmembers()
+        members = {member.name: member for member in entries}
+        if len(members) != len(entries):
+            raise SystemExit("duplicate upstream archive member")
+        caddy_files = {}
+        for name in ("caddy", "LICENSE", "README.md"):
+            member = members.get(name)
+            if member is None or not member.isfile() or member.size > MAX_ARCHIVE_BYTES:
+                raise SystemExit("invalid upstream archive member")
+            extracted = upstream.extractfile(member)
+            if extracted is None:
+                raise SystemExit("invalid upstream archive member")
+            caddy_files[name] = extracted.read()
 
-        daylight_files = {"daylight": binary.read_bytes(), **static_files}
-        return (
-            write_package(out, f"daylight-v{version}-linux-{arch}.tar.gz", daylight_files, {"daylight"}),
-            write_package(out, f"caddy-v{caddy_version}-linux-{arch}.tar.gz", caddy_files, {"caddy"}),
-        )
-
+    return write_package(out, f"caddy-v{caddy_version}-linux-{arch}.tar.gz", caddy_files, {"caddy"})
 
 
 def main() -> None:
@@ -189,7 +162,6 @@ def main() -> None:
     static_files = {
         "LICENSE": (root / "LICENSE").read_bytes(),
         "README.md": (root / "README.md").read_bytes(),
-        "examples/site.json": (root / "examples/site.json").read_bytes(),
     }
     for file in sorted((root / "site").rglob("*")):
         if file.is_symlink():
@@ -206,24 +178,22 @@ def main() -> None:
     if not {"site/index.html", "site/en/index.html"} <= static_files.keys():
         raise SystemExit("both website editions are required")
 
+    daylight_name, daylight_sha = write_package(out, f"daylight-v{version}.tar.gz", static_files, set())
+
     with ThreadPoolExecutor(max_workers=len(ARCHITECTURES)) as pool:
         futures = [
             pool.submit(
-                build_arch_archive,
-                root,
+                build_caddy_archive,
                 out,
-                version,
                 caddy_version,
                 arch,
                 lock["archives"][arch],
-                static_files,
             )
             for arch in ARCHITECTURES
         ]
-        results = [future.result() for future in futures]
+        caddy = dict(future.result() for future in futures)
 
-    daylight = dict(app for app, _ in results)
-    caddy = dict(dependency for _, dependency in results)
+    daylight = {daylight_name: daylight_sha}
     inventory = {**daylight, **caddy}
     (out / "SHA256SUMS").write_text(
         "".join(digest + "  " + name + "\n" for name, digest in sorted(inventory.items()))

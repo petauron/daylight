@@ -51,17 +51,11 @@ jobs:
         with:
           path: ${{ runner.temp }}/daylight-caddy-cache
           key: daylight-caddy-${{ runner.os }}-${{ hashFiles('release/caddy.json') }}
-      - if: steps.scope.outputs.run_ci == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: 1.26.6
-          cache: false
-      - name: Check the standard-library application and version metadata
+      - name: Check scripts and version metadata
         if: steps.scope.outputs.run_ci == 'true'
         run: |
           set -eu
           sh -n scripts/classify-ci-changes.sh
-          go vet ./...
           python3 -m py_compile scripts/package.py scripts/publish_r2.py
           manifest_version="$(jq -ser '
             if length == 1
@@ -76,7 +70,7 @@ jobs:
           printf '%s\n' "$manifest_version" > "$RUNNER_TEMP/expected-version-nl"
           printf '%s' "$manifest_version" > "$RUNNER_TEMP/expected-version-raw"
           cmp -s version.txt "$RUNNER_TEMP/expected-version-nl" || cmp -s version.txt "$RUNNER_TEMP/expected-version-raw"
-      - name: Package and verify both architectures
+      - name: Package and verify static site and Caddy dependencies
         if: steps.scope.outputs.run_ci == 'true'
         env:
           DAYLIGHT_CADDY_CACHE_DIR: ${{ runner.temp }}/daylight-caddy-cache
@@ -86,12 +80,45 @@ jobs:
           (cd dist && sha256sum --check SHA256SUMS)
           verified_site="$RUNNER_TEMP/daylight-site"
           mkdir "$verified_site"
-          tar -xzf "dist/daylight-v$(cat version.txt)-linux-amd64.tar.gz" -C "$verified_site"
+          tar -xzf "dist/daylight-v$(cat version.txt).tar.gz" -C "$verified_site"
           test ! -e "$verified_site/caddy"
+          test ! -e "$verified_site/daylight"
           caddy_version="$(jq -er .caddy dist/release.json)"
           tar -xzf "dist/caddy-v$caddy_version-linux-amd64.tar.gz" -C "$verified_site" caddy
-          "$verified_site/daylight" validate --config "$verified_site/examples/site.json"
-          "$verified_site/daylight" run --config "$verified_site/examples/site.json" &
+          "$verified_site/caddy" version
+          cat > "$RUNNER_TEMP/smoke-caddy.json" <<EOF
+          {
+            "admin": {"disabled": true},
+            "apps": {
+              "http": {
+                "servers": {
+                  "private": {
+                    "listen": ["127.0.0.1:8080"],
+                    "automatic_https": {"disable": true},
+                    "routes": [
+                      {
+                        "match": [{"path": ["/healthz"], "method": ["GET", "HEAD"]}],
+                        "handle": [{"handler": "static_response", "status_code": 204}],
+                        "terminal": true
+                      },
+                      {
+                        "match": [{"host": ["example.com"], "method": ["GET", "HEAD"]}],
+                        "handle": [{"handler": "file_server", "root": "$verified_site/site"}],
+                        "terminal": true
+                      },
+                      {
+                        "handle": [{"handler": "static_response", "status_code": 404}],
+                        "terminal": true
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+          EOF
+          "$verified_site/caddy" validate --config "$RUNNER_TEMP/smoke-caddy.json"
+          "$verified_site/caddy" run --config "$RUNNER_TEMP/smoke-caddy.json" &
           caddy_pid=$!
           trap 'kill "$caddy_pid" 2>/dev/null || true; wait "$caddy_pid" || true' EXIT
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
@@ -102,5 +129,6 @@ jobs:
               "http://127.0.0.1:8080/$public_file" --output "$RUNNER_TEMP/site-response"
             cmp "site/$public_file" "$RUNNER_TEMP/site-response"
           done
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/healthz)" = 204
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --header 'Host: other.example.com' http://127.0.0.1:8080/atlas.html)" = 404
