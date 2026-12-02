@@ -21,13 +21,12 @@ def publish(tag, directory, metadata_path):
     if inventory_path.is_symlink() or not 0 < inventory_path.stat().st_size <= 65536:
         raise ValueError("invalid release inventory")
     inventory = json.loads(inventory_path.read_text())
-    caddy_archives = set()
     caddy_version = inventory.get("caddy")
-    split = "dependencies" in inventory
-    if split:
-        if not isinstance(caddy_version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", caddy_version):
-            raise ValueError("invalid Caddy version")
-        caddy_archives = {f"caddy-v{caddy_version}-linux-{arch}.tar.gz" for arch in architectures}
+    if "dependencies" not in inventory:
+        raise ValueError("legacy bundled releases are no longer supported by R2 distribution")
+    if not isinstance(caddy_version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", caddy_version):
+        raise ValueError("invalid Caddy version")
+    caddy_archives = {f"caddy-v{caddy_version}-linux-{arch}.tar.gz" for arch in architectures}
     expected = archives | caddy_archives | {"release.json", "SHA256SUMS"}
     assets = release.get("assets", [])
     if release.get("tag_name") != tag or len(assets) != len(expected) or {a["name"] for a in assets} != expected:
@@ -47,7 +46,7 @@ def publish(tag, directory, metadata_path):
     if inventory.get("version") != tag[1:] or inventory.get("archives") != expected_archives:
         raise ValueError("Release version or archive inventory differs")
     expected_caddy = {name: digests[name] for name in sorted(caddy_archives)}
-    if split and inventory["dependencies"] != {"caddy": {"version": caddy_version, "archives": expected_caddy}}:
+    if inventory["dependencies"] != {"caddy": {"version": caddy_version, "archives": expected_caddy}}:
         raise ValueError("Caddy release inventory differs")
     def checksum_text(checksums):
         return "".join(digest + "  " + name + "\n" for name, digest in sorted(checksums.items()))
@@ -68,19 +67,18 @@ def publish(tag, directory, metadata_path):
 
     with tempfile.TemporaryDirectory(prefix="daylight-r2-") as temporary:
         work = Path(temporary)
-        release_prefix = f"releases/daylight/{tag}/" if split else f"daylight/{tag}/"
+        release_prefix = f"releases/daylight/{tag}/"
         caddy_prefix = f"releases/caddy/v{caddy_version}/"
         uploads = {release_prefix + name: directory / name for name in sorted(archives)}
         uploads.update({caddy_prefix + name: directory / name for name in sorted(caddy_archives)})
-        if split:
-            uploads[release_prefix + "release.json"] = inventory_path
-            for component, prefix, checksums in (
-                ("daylight", release_prefix, expected_archives),
-                ("caddy", caddy_prefix, expected_caddy),
-            ):
-                local_sums = work / f"{component}-SHA256SUMS"
-                local_sums.write_text(checksum_text(checksums))
-                uploads[prefix + "SHA256SUMS"] = local_sums
+        uploads[release_prefix + "release.json"] = inventory_path
+        for component, prefix, checksums in (
+            ("daylight", release_prefix, expected_archives),
+            ("caddy", caddy_prefix, expected_caddy),
+        ):
+            local_sums = work / f"{component}-SHA256SUMS"
+            local_sums.write_text(checksum_text(checksums))
+            uploads[prefix + "SHA256SUMS"] = local_sums
         content_types = {".gz": "application/gzip", ".json": "application/json"}
         for number, (key, source) in enumerate(uploads.items()):
             # Existing objects may be reused only if their bytes match exactly.

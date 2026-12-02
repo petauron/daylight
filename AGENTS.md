@@ -1,13 +1,13 @@
 # Daylight contributor rules
 
-- Keep Daylight an independently released, lightweight English website. Vastora is an optional deployment manager, never a runtime or source dependency.
-- Use the existing pinned Caddy runtime and Go/Python standard libraries. Ask before adding a dependency. Do not add a database, CMS, upload endpoint, public admin API or arbitrary install hook for the MVP.
+- Keep Daylight an independently released, lightweight bilingual static website. Vastora is an optional deployment manager, never a runtime or source dependency.
+- Use the existing pinned Caddy runtime and Go/Python standard libraries. Ask before adding a dependency. Do not add a database, CMS, upload endpoint, public admin API or arbitrary install hook.
 - Change code through a feature branch and PR. Preserve CI compilation, go vet, packaging, immutable release identities and checksum verification. No PAT, manually moved tags, fabricated checks or Actions artifact storage.
-- Use Release Please v5: create/publish GitHub Releases with default `GITHUB_TOKEN`, and create/update version PRs with the organization `petauron-nova` GitHub App token (`RELEASE_APP_CLIENT_ID` / `RELEASE_APP_PRIVATE_KEY`). Keep a release draft until its assets and verification complete. Never push directly to main. Publish only from a merged PR commit after verifying its exact-head CI and the release commit checks. The source is public and follows the owner-approved MVP PR/CI workflow.
+- Use Release Please v5: create/publish GitHub Releases with default `GITHUB_TOKEN`, and create/update version PRs with the organization `petauron-nova` GitHub App token (`RELEASE_APP_CLIENT_ID` / `RELEASE_APP_PRIVATE_KEY`). Keep a release draft until its assets and verification complete. Never push directly to main. Publish only from a merged PR commit after verifying its exact-head CI and the release commit checks.
 - Do not add or run local tests, builds, linters or browser QA unless explicitly requested. Required CI may run for authorized PR/release work.
 - Do not commit private addresses, environment domains, credentials, accounts, production configuration or logs. Use example.com and documentation addresses.
 - Preserve the deployment's listener, hostname, TLS policy, certificate store, CSP and health endpoint. A website update must never restart or reconfigure a separate proxy service.
-- Track the MVP in petauron/catalog#125, including release and sanitized deployment results. No automatic issue closure before the deployment scope is accepted.
+- Track approved changes in repository issues and link PRs with `Closes #<number>` (code/docs + required CI completion; production deployment and verification stay separate).
 
 ## Petauron 团队：任务工作区与失效引用收尾（MVP）
 
