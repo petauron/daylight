@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/petauron/daylight/compare/v0.5.0...v0.6.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove Caddy dependency packaging from Daylight ([#36](https://github.com/petauron/daylight/issues/36))
+* remove Go launcher and ship Daylight as a static-only archive ([#33](https://github.com/petauron/daylight/issues/33))
+
+### Features
+
+* remove Caddy dependency packaging from Daylight ([#36](https://github.com/petauron/daylight/issues/36)) ([fc4cf85](https://github.com/petauron/daylight/commit/fc4cf85e2c1cc5a4a4d54cbd023344546d1133c5))
+* remove Go launcher and ship Daylight as a static-only archive ([#33](https://github.com/petauron/daylight/issues/33)) ([f37c5af](https://github.com/petauron/daylight/commit/f37c5af5ab45aa850f0bb0f556ca6f688be5e760))
+
 ## [0.5.0](https://github.com/petauron/daylight/compare/v0.4.0...v0.5.0) (2026-12-01)
 
 
