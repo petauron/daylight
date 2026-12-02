@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Release assets and copy the versioned archives to R2 using runner tools."""
+"""Verify Release assets and copy the versioned archive to R2 using runner tools."""
 import hashlib
 import json
 import os
@@ -15,19 +15,12 @@ def publish(tag, directory, metadata_path):
         raise ValueError("invalid release tag")
     directory = Path(directory)
     release = json.loads(Path(metadata_path).read_text())
-    architectures = ("amd64", "arm64")
-    archives = {f"daylight-{tag}.tar.gz"}
+    archive_name = f"daylight-{tag}.tar.gz"
     inventory_path = directory / "release.json"
     if inventory_path.is_symlink() or not 0 < inventory_path.stat().st_size <= 65536:
         raise ValueError("invalid release inventory")
     inventory = json.loads(inventory_path.read_text())
-    caddy_version = inventory.get("caddy")
-    if "dependencies" not in inventory:
-        raise ValueError("legacy bundled releases are no longer supported by R2 distribution")
-    if not isinstance(caddy_version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", caddy_version):
-        raise ValueError("invalid Caddy version")
-    caddy_archives = {f"caddy-v{caddy_version}-linux-{arch}.tar.gz" for arch in architectures}
-    expected = archives | caddy_archives | {"release.json", "SHA256SUMS"}
+    expected = {archive_name, "release.json", "SHA256SUMS"}
     assets = release.get("assets", [])
     if release.get("tag_name") != tag or len(assets) != len(expected) or {a["name"] for a in assets} != expected:
         raise ValueError("unexpected Release asset inventory")
@@ -42,18 +35,13 @@ def publish(tag, directory, metadata_path):
         if asset.get("digest") != "sha256:" + digest or asset.get("size") != path.stat().st_size:
             raise ValueError("downloaded Release asset differs")
         digests[path.name] = digest
-    expected_archives = {name: digests[name] for name in sorted(archives)}
-    if inventory.get("version") != tag[1:] or inventory.get("archives") != expected_archives:
+    expected_archives = {archive_name: digests[archive_name]}
+    if inventory != {"version": tag[1:], "archives": expected_archives}:
         raise ValueError("Release version or archive inventory differs")
-    expected_caddy = {name: digests[name] for name in sorted(caddy_archives)}
-    if inventory["dependencies"] != {"caddy": {"version": caddy_version, "archives": expected_caddy}}:
-        raise ValueError("Caddy release inventory differs")
-    def checksum_text(checksums):
-        return "".join(digest + "  " + name + "\n" for name, digest in sorted(checksums.items()))
-
-    sums = checksum_text({**expected_archives, **expected_caddy})
-    if (directory / "SHA256SUMS").read_text() != sums:
+    expected_sums = f"{digests[archive_name]}  {archive_name}\n"
+    if (directory / "SHA256SUMS").read_text() != expected_sums:
         raise ValueError("checksum inventory differs")
+
     bucket, endpoint = os.environ.get("R2_BUCKET_NAME", ""), os.environ.get("R2_ENDPOINT", "")
     if not re.fullmatch(r"[a-z0-9][a-z0-9.-]+", bucket) or not re.fullmatch(r"https://[a-z0-9]+\.r2\.cloudflarestorage\.com", endpoint):
         raise ValueError("missing or invalid R2 destination")
@@ -68,17 +56,11 @@ def publish(tag, directory, metadata_path):
     with tempfile.TemporaryDirectory(prefix="daylight-r2-") as temporary:
         work = Path(temporary)
         release_prefix = f"releases/daylight/{tag}/"
-        caddy_prefix = f"releases/caddy/v{caddy_version}/"
-        uploads = {release_prefix + name: directory / name for name in sorted(archives)}
-        uploads.update({caddy_prefix + name: directory / name for name in sorted(caddy_archives)})
-        uploads[release_prefix + "release.json"] = inventory_path
-        for component, prefix, checksums in (
-            ("daylight", release_prefix, expected_archives),
-            ("caddy", caddy_prefix, expected_caddy),
-        ):
-            local_sums = work / f"{component}-SHA256SUMS"
-            local_sums.write_text(checksum_text(checksums))
-            uploads[prefix + "SHA256SUMS"] = local_sums
+        uploads = {
+            release_prefix + archive_name: directory / archive_name,
+            release_prefix + "release.json": inventory_path,
+            release_prefix + "SHA256SUMS": directory / "SHA256SUMS",
+        }
         content_types = {".gz": "application/gzip", ".json": "application/json"}
         for number, (key, source) in enumerate(uploads.items()):
             # Existing objects may be reused only if their bytes match exactly.
