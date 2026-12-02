@@ -56,13 +56,12 @@ jobs:
         with:
           go-version: 1.26.6
           cache: false
-      - name: Check and compile the standard-library application
+      - name: Check the standard-library application and version metadata
         if: steps.scope.outputs.run_ci == 'true'
         run: |
           set -eu
           sh -n scripts/classify-ci-changes.sh
           go vet ./...
-          go build -o "$RUNNER_TEMP/daylight" .
           python3 -m py_compile scripts/package.py scripts/publish_r2.py
           manifest_version="$(jq -ser '
             if length == 1

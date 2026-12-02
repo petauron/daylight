@@ -1,4 +1,4 @@
-// Daylight is a versioned, self-contained website served by the bundled Caddy.
+// Daylight is a versioned, self-contained website served by the sibling Caddy binary.
 package main
 
 import (
@@ -64,7 +64,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	// The release ships the same digest-pinned Caddy used by the managed gateway.
+	// Run the sibling digest-pinned Caddy binary installed next to daylight.
 	// No PATH lookup, downloaded startup code, shell command or admin API is used.
 	command := exec.Command(filepath.Join(filepath.Dir(executable), "caddy"), args[0], "--config", "-")
 	command.Stdin = bytes.NewReader(rendered)
@@ -73,7 +73,7 @@ func run(args []string) error {
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(signals)
 	if err := command.Start(); err != nil {
-		return errors.New("cannot start bundled Caddy")
+		return errors.New("cannot start Caddy")
 	}
 	done := make(chan error, 1)
 	go func() { done <- command.Wait() }()

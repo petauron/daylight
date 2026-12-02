@@ -48,15 +48,14 @@ Edit the page, submit a PR and pass the required CI. Merge the Release Please ve
 
 Vastora's official catalog independently verifies stable Daylight releases and
 lists them in a signed revision. Once the new version appears in the catalog,
-use the installed Daylight instance's normal **Upgrade** action. Migrating an
-older Caddy-only static-site installation requires an explicit handover.
-Preserve its hostname, listeners and certificate storage during the handover.
-Proxy applications and shared gateways are separate resources and must not be
+use the installed Daylight instance's normal **Upgrade** action. Proxy
+applications and shared gateways are separate resources and must not be
 restarted for a website content update.
 
-Daylight starts at `0.1.0` and follows its own release sequence. Caddy remains separately pinned in `release/caddy.json`; its version is not the website package version. The earlier `3.0.0-alpha.1` numbering was a packaging mistake and was never deployed. Its published tag and assets remain historical records. Do not use a larger website version to work around a manager's upgrade check: the older Caddy-only static-site application requires an explicit migration to the independent Daylight package.
-
-Historical deployment records may retain earlier inline page content, but the running website always serves the current package's page, never those historical bodies. The reviewed recipe removes the obsolete HTML input; the Center migration prerequisite is tracked in [catalog #125](https://github.com/petauron/catalog/issues/125).
+Daylight follows its own independent release sequence starting from `0.1.0`;
+Caddy remains separately versioned and pinned in `release/caddy.json`. (The
+earlier `3.0.0-alpha.1` tag was an unused historical packaging mistake kept
+unchanged as an immutable record.)
 
 Recovery: keep the previous verified package and the application's configuration/certificate state until the new site is accepted. Use the manager's reviewed recovery for an incomplete upgrade. After successful acceptance, reverting content is a new forward release containing the previous page; never move a published tag or overwrite an existing release.
 
