@@ -66,10 +66,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/daylight-caddy-cache
           key: daylight-caddy-${{ runner.os }}-${{ hashFiles('release/caddy.json') }}
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: 1.26.6
-          cache: false
       - name: Require immutable checked release identity
         run: |
           test "$RELEASE_SHA" = "$GITHUB_SHA"
@@ -79,7 +75,7 @@ jobs:
           target="$(gh release view "$RELEASE_TAG" --json targetCommitish --jq '.targetCommitish')"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq '.sha')" = "$RELEASE_SHA"
           gh release edit "$RELEASE_TAG" --target "$RELEASE_SHA"
-      - name: Package both architectures with verified Caddy
+      - name: Package static site and verified Caddy dependencies
         env:
           DAYLIGHT_CADDY_CACHE_DIR: ${{ runner.temp }}/daylight-caddy-cache
         run: python3 scripts/package.py

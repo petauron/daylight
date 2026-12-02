@@ -1,8 +1,8 @@
 # Daylight contributor rules
 
 - Keep Daylight an independently released, lightweight bilingual static website. Vastora is an optional deployment manager, never a runtime or source dependency.
-- Use the existing pinned Caddy runtime and Go/Python standard libraries. Ask before adding a dependency. Do not add a database, CMS, upload endpoint, public admin API or arbitrary install hook.
-- Change code through a feature branch and PR. Preserve CI compilation, go vet, packaging, immutable release identities and checksum verification. No PAT, manually moved tags, fabricated checks or Actions artifact storage.
+- Use the existing pinned Caddy runtime and Python standard library. Ask before adding a dependency. Do not add a database, CMS, upload endpoint, public admin API or arbitrary install hook.
+- Change code through a feature branch and PR. Preserve CI script checks, packaging, smoke verification, immutable release identities and checksum verification. No PAT, manually moved tags, fabricated checks or Actions artifact storage.
 - Use Release Please v5: create/publish GitHub Releases with default `GITHUB_TOKEN`, and create/update version PRs with the organization `petauron-nova` GitHub App token (`RELEASE_APP_CLIENT_ID` / `RELEASE_APP_PRIVATE_KEY`). Keep a release draft until its assets and verification complete. Never push directly to main. Publish only from a merged PR commit after verifying its exact-head CI and the release commit checks.
 - Do not add or run local tests, builds, linters or browser QA unless explicitly requested. Required CI may run for authorized PR/release work.
 - Do not commit private addresses, environment domains, credentials, accounts, production configuration or logs. Use example.com and documentation addresses.

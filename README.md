@@ -1,50 +1,24 @@
 # Daylight
 
-A self-contained website featuring Sugar Glider Club, a bilingual field guide in Chinese and English. Each Linux architecture has one Daylight archive for the site and launcher, plus a separately versioned Caddy dependency. It runs independently and can also be managed through Vastora's signed application catalog.
+A self-contained website featuring Sugar Glider Club, a bilingual field guide in Chinese and English. Each release ships one architecture-independent static site archive (`daylight-v<version>.tar.gz`) plus separately versioned Linux Caddy dependency archives (`caddy-v<ver>-linux-{amd64,arm64}.tar.gz`) for Vastora's signed application catalog.
 
 ## Contents and operation
 
 - `site/`: Chinese and English pages with shared local illustrations, styles and scripts. The guides, comparisons and games have individual URLs. The quiz and care record run in the browser.
-- `main.go`: attaches the packaged site to an exact-host route and runs the separately installed Caddy file server. The deployment owns listeners, TLS, certificate storage and health checks.
-- `examples/site.json`: a loopback-only example configuration.
 - `release/caddy.json`: reviewed upstream Caddy version and archive digests.
-- `scripts/package.py`: packages both CPU architectures using only Go and Python standard libraries; it verifies upstream archives before extraction.
-
-Download the Daylight and Caddy archives for the same Linux architecture. The
-release's `release.json` identifies the exact Caddy version. Verify both files
-against `SHA256SUMS`. Extract the Daylight archive into an application-owned
-directory, then extract the `caddy` member from the Caddy archive into that same
-directory so it is next to `daylight`. Keep the Caddy archive with its license
-and notices. Run the launcher from that directory:
-
-```sh
-./daylight version
-./daylight validate --config examples/site.json
-./daylight run --config examples/site.json
-```
-
-The example listens on `127.0.0.1:8080`, serves the site for `example.com`, and offers a private `/healthz`. Configure your own exact hostname and TLS through the Caddy JSON when using Daylight independently. Keep Caddy administration disabled.
-
-Daylight never downloads code at startup, uses a shell command, looks up Caddy through PATH, or modifies the source configuration. Missing/invalid configuration fails closed. Certificates remain in the configured persistent Caddy store. The website process and its child stay within the same systemd resource limits when managed by Vastora.
+- `scripts/package.py`: packages the static site and pinned Caddy dependencies using only the Python standard library; it verifies upstream archives before extraction.
 
 ## Shared web-server deployment
 
-The signed release contains the site directory served by the standalone
-launcher. A Vastora Agent that advertises `shared-caddy-files` verifies the
-archive and serves that directory through its existing Caddy instance. The
-manager owns hostname matching, listeners, security headers, certificates and
-the combined server configuration.
+The signed release contains the read-only `site/` directory. A Vastora Agent that advertises `native-packages` and `shared-caddy-files` verifies the archive and serves that directory through its shared managed Caddy instance. The manager owns hostname matching, listeners, security headers, certificates and the combined server configuration.
 
-Keep the site read-only and verify its package digest before publishing an
-update. Validate the combined configuration, load it through the existing
-server's configuration owner, and retain the previous site until the new site
-passes an actual request. Removing this website must remove only its routes,
-leaving the shared server and other applications running. The standalone
-`daylight run` command remains available for independent deployments.
+Keep the site read-only and verify its package digest before publishing an update. Validate the combined configuration, load it through the existing server's configuration owner, and retain the previous site until the new site passes an actual request. Removing this website must remove only its routes, leaving the shared server and other applications running.
+
+For ad-hoc local preview, verify `daylight-v<version>.tar.gz` and the matching `caddy` archive against `SHA256SUMS`, extract `site/`, and serve it with Caddy's static `file_server` using your own exact-host configuration.
 
 ## Updates
 
-Edit the page, submit a PR and pass the required CI. Merge the Release Please version PR after its own CI completes. The release workflow packages the exact checked tag commit, verifies the archives, and publishes the draft only when both architectures of the app and dependency pass checksum verification.
+Edit the page, submit a PR and pass the required CI. Merge the Release Please version PR after its own CI completes. The release workflow packages the exact checked tag commit, verifies the static site archive and both Caddy dependency architectures, and publishes the draft only after checksum and R2 read-back verification succeed.
 
 Vastora's official catalog independently verifies stable Daylight releases and
 lists them in a signed revision. Once the new version appears in the catalog,

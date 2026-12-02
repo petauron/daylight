@@ -16,7 +16,7 @@ def publish(tag, directory, metadata_path):
     directory = Path(directory)
     release = json.loads(Path(metadata_path).read_text())
     architectures = ("amd64", "arm64")
-    archives = {f"daylight-{tag}-linux-{arch}.tar.gz" for arch in architectures}
+    archives = {f"daylight-{tag}.tar.gz"}
     inventory_path = directory / "release.json"
     if inventory_path.is_symlink() or not 0 < inventory_path.stat().st_size <= 65536:
         raise ValueError("invalid release inventory")
