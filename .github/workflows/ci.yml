@@ -45,12 +45,6 @@ jobs:
           fi
           echo "Scope ($scope_reason): run_ci=$run_ci"
           echo "run_ci=$run_ci" >> "$GITHUB_OUTPUT"
-      - name: Cache pinned Caddy archives
-        if: steps.scope.outputs.run_ci == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/daylight-caddy-cache
-          key: daylight-caddy-${{ runner.os }}-${{ hashFiles('release/caddy.json') }}
       - name: Check scripts and version metadata
         if: steps.scope.outputs.run_ci == 'true'
         run: |
@@ -70,65 +64,41 @@ jobs:
           printf '%s\n' "$manifest_version" > "$RUNNER_TEMP/expected-version-nl"
           printf '%s' "$manifest_version" > "$RUNNER_TEMP/expected-version-raw"
           cmp -s version.txt "$RUNNER_TEMP/expected-version-nl" || cmp -s version.txt "$RUNNER_TEMP/expected-version-raw"
-      - name: Package and verify static site and Caddy dependencies
+      - name: Package and verify static site archive
         if: steps.scope.outputs.run_ci == 'true'
-        env:
-          DAYLIGHT_CADDY_CACHE_DIR: ${{ runner.temp }}/daylight-caddy-cache
         run: |
           set -eu
           python3 scripts/package.py
           (cd dist && sha256sum --check SHA256SUMS)
-          verified_site="$RUNNER_TEMP/daylight-site"
-          mkdir "$verified_site"
-          tar -xzf "dist/daylight-v$(cat version.txt).tar.gz" -C "$verified_site"
-          test ! -e "$verified_site/caddy"
-          test ! -e "$verified_site/daylight"
-          caddy_version="$(jq -er .caddy dist/release.json)"
-          tar -xzf "dist/caddy-v$caddy_version-linux-amd64.tar.gz" -C "$verified_site" caddy
-          "$verified_site/caddy" version
-          cat > "$RUNNER_TEMP/smoke-caddy.json" <<EOF
-          {
-            "admin": {"disabled": true},
-            "apps": {
-              "http": {
-                "servers": {
-                  "private": {
-                    "listen": ["127.0.0.1:8080"],
-                    "automatic_https": {"disable": true},
-                    "routes": [
-                      {
-                        "match": [{"path": ["/healthz"], "method": ["GET", "HEAD"]}],
-                        "handle": [{"handler": "static_response", "status_code": 204}],
-                        "terminal": true
-                      },
-                      {
-                        "match": [{"host": ["example.com"], "method": ["GET", "HEAD"]}],
-                        "handle": [{"handler": "file_server", "root": "$verified_site/site"}],
-                        "terminal": true
-                      },
-                      {
-                        "handle": [{"handler": "static_response", "status_code": 404}],
-                        "terminal": true
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-          EOF
-          "$verified_site/caddy" validate --config "$RUNNER_TEMP/smoke-caddy.json"
-          "$verified_site/caddy" run --config "$RUNNER_TEMP/smoke-caddy.json" &
-          caddy_pid=$!
-          trap 'kill "$caddy_pid" 2>/dev/null || true; wait "$caddy_pid" || true' EXIT
-          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
-            --header 'Host: example.com' http://127.0.0.1:8080/ --output "$RUNNER_TEMP/site-response"
-          cmp site/index.html "$RUNNER_TEMP/site-response"
-          for public_file in atlas.html en/index.html assets/club.css assets/club.js assets/hero.jpg; do
-            curl --fail --silent --show-error --header 'Host: example.com' \
-              "http://127.0.0.1:8080/$public_file" --output "$RUNNER_TEMP/site-response"
-            cmp "site/$public_file" "$RUNNER_TEMP/site-response"
-          done
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/healthz)" = 204
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
-            --header 'Host: other.example.com' http://127.0.0.1:8080/atlas.html)" = 404
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import tarfile
+
+          version = Path("version.txt").read_text().strip()
+          archive_name = f"daylight-v{version}.tar.gz"
+          archive_path = Path("dist") / archive_name
+          inventory = json.loads(Path("dist/release.json").read_text())
+          archive_sha = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+          assert inventory == {"version": version, "archives": {archive_name: archive_sha}}
+
+          with tarfile.open(archive_path, "r:gz") as tf:
+              members = {m.name: m for m in tf.getmembers()}
+              assert len(members) == len(tf.getmembers())
+              manifest = json.loads(tf.extractfile(members["manifest.json"]).read())
+              entries = manifest["files"]
+              assert len(entries) == len(members) - 1
+              for entry in entries:
+                  name = entry["path"]
+                  assert entry["executable"] is False
+                  assert members[name].mode == 0o644
+                  data = tf.extractfile(members[name]).read()
+                  assert hashlib.sha256(data).hexdigest() == entry["sha256"]
+                  assert data == Path(name).read_bytes()
+                  if name.endswith(".html"):
+                      data.decode("utf-8")
+              names = {entry["path"] for entry in entries}
+              assert {"LICENSE", "README.md", "site/index.html", "site/en/index.html", "site/assets/club.css", "site/assets/club.js"} <= names
+              assert "caddy" not in names and "daylight" not in names
+          PY
